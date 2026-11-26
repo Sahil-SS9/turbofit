@@ -110,38 +110,65 @@ Serving paths are dispatched per model by `runtime_flavor` in its recipe. A mode
 |---|---|---|---|
 | **llama.cpp** (mainline) | `mainline` | GGUF quantizations | the default for every quantized build |
 | **llama.cpp** (Prism fork) | `prism` | ternary GGUF | mainline cannot load ternary weights |
-| **Strata** | `strata` | large MoE on small VRAM | streams experts from RAM/SSD, so a 68 GB model runs on a 12–24 GB card |
-| **vLLM** | `vllm` | raw HF checkpoints | models with no GGUF at all, e.g. Inkling 2 Small |
+| **Strata** | `strata` | large MoE on small VRAM | streams experts from RAM/SSD, so a 68 GB model runs on a 12–24 GB card. Shape engines: `strata-engine`, `strata-inkling`, `strata-hy4` |
+| **vLLM** | `vllm` | raw HF / NVFP4 checkpoints | models with no GGUF, and **~10× faster cold prefill** on long prompts |
+| **Basalt** | `basalt` | Qwen3.8 Flash Next IQ3_S | tuned speculative decoding; `--mmap-experts` and `--vram-elastic` |
 | **media runtimes** | per-model `runtime` | image, video, music, TTS, STT | diffusers, ACE-Step, faster-whisper, PersonaPlex |
 
 **Strata needs AVX2, not AVX-512.** AVX-512 is an accelerator, never a requirement — the engine says so itself: *"this CPU has no AVX-512: the expert kernels run on AVX-2"*. Any modern desktop qualifies. Its documented floor is 12 GB of VRAM, with 8 GB admitted as a slow lane.
 
+**Pinned: Strata app 0.2.21, engines 0.1.67.** That release fixes Qwen *"layer 0 never rang"* on RTX 30-series and newer, fixes the long-conversation crash, and stops infinite engine restarts after three tries. It also makes Inkling dramatically faster after a long prompt — vendor-reported, versus 0.2.20 on the same machines:
+
+| Card | Before → after |
+|---|---|
+| RTX 3060 Ti 8 GB, SQ-10 | 11 → **43 tok/s** |
+| RTX 5070 12 GB, SQ-10 | 12.5 → **68 tok/s** |
+| RTX 4090, SQ-20 after a 32K prompt | 20 → **92 tok/s** |
+| RX 7900 XT, UD-IQ3_XXS | 4.9 → **66 tok/s** |
+
+Agent sessions now reuse their prompt on every backend, Apple Silicon included, so a long session no longer re-reads the whole prompt each turn.
+
+**Engine choice is workload-shaped, not one winner.** On the same 96 GB rig, vLLM reads a cold 22K prompt at ~21.8K tok/s against ~1.5K for Strata/Basalt — about 10×, which is ~3–4 s to first token instead of ~50 s on a cold 80K agentic prompt. Strata wins the warm multi-turn case through prompt reuse. Verified external profiles for both live in [`runtime-profiles/`](runtime-profiles/), each with its sweep receipts:
+
+- **vLLM · Inkling 2 Mini · 1×96** — DSpark spec 7, FP8 KV, prefix caching: **246 tok/s** C1 mean, 429 tok/s at 8 users, tool calls 5/5. FP8 KV is what makes 262K fit on one card.
+- **Basalt · Qwen3.8 Flash Next IQ3_S · 1×96** — spec 6 + relaxed drafting: **425 tok/s** C1, 583 tok/s at 8 users, **35.8 ms** cached-turn TTFT.
+
+Two Basalt flags are worth knowing beyond the speed: `--mmap-experts` cuts resident memory from ~50 GB to ~13 GB with no decode penalty, and `--vram-elastic` lets the engine shrink its VRAM so another workload can use the card — the same yield-and-heal behaviour the pressure ladder implements.
+
+*All figures above are vendor-reported or verified-external on the hardware named. They are not measurements on your machine; `/turbofit status` reports what your own host actually does.*
+
 ## Models and hardware tiers
 
-**84 catalog models, 290 configuration rows, four contexts (64K / 128K / 262K / 1M).** Every entry pins a Hugging Face revision and a sha256, and `tools/check-artifact-existence` fails the build if a pinned artifact stops resolving upstream.
+**87 catalog models, 302 configuration rows, four contexts (64K / 128K / 262K / 1M).** Every entry pins a Hugging Face revision and a sha256, and `tools/check-artifact-existence` fails the build if a pinned artifact stops resolving upstream.
 
 **64K is the floor.** Nothing below 65,536 tokens is ever recommended. A tier that cannot hold 64K with anything says so instead of offering a smaller window.
 
-**Ladder 1 — dedicated VRAM** (AVX2 host, 64 GiB system RAM; `auto` takes the first column)
+**Ladder 1 — dedicated VRAM** (AVX2 host; `auto` takes the first column)
 
-| Band | Default | Also offered | Context |
-|---|---|---|---|
-| 8–11 GB | Maple Preview 20B-A1B (TQ2_0) | Cyber-Tiel Coder 35B-A3B IQ3_XXS · **Qwen 3.8 Flash Next (Strata)** | 128k |
-| 12–15 GB | **Qwen 3.8 Flash Next (Strata)** | Flash Next IQ3_XXS · Maple TQ2_0 · Qwen 3.8 27B GSQ-RCO IQ3_XXS | 256k |
-| 16–23 GB | **Qwen 3.8 Flash Next (Strata)** | Qwen 3.8 27B GSQ-RCO IQ3_XXS · Cyber-Tiel Coder IQ3_XXS | 256k |
-| 24–63 GB | **Qwen 3.8 Flash Next (Strata)** | **GLM 5.3 Flash Maya-XS (Strata)** · Qwen 3.8 27B GSQ-RCO IQ3_S | 256k / 128k |
-| 64–95 GB | **Qwen 3.8 Flash Next (Strata)** | GLM 5.3 Flash Maya · Qwen 3.8 27B BF16 | 256k |
-| 96 GB+ | **Darwin 180B RSI (Strata)** | **DeepSeek V4.1 Flash 1017 (Strata)** · Flash Next · Qwen 3.8 27B BF16 | 256k |
+**Inkling 2 Mini is the preferred model at every tier where it fits, with Qwen 3.8 Flash Next next in the chain.** It is a 26.4B MoE with 5.4B effective active parameters — smaller than the 35B-A3B class — that matches the 27B on the AA Index and beats it on DeepSWE, SWEBench Verified and BrowseComp. Its SQ-20 pack is **bit-exact lossless**, not a lossy quant.
 
-Strata rows lead because they hold more model at the same context on the same card. They need system RAM for the experts: at **128 GiB** the 96 GB band leads with Darwin 180B and DeepSeek V4.1 Flash at 256K; with less RAM those rows are refused *by name*, naming RAM as the constraint, never silently dropped.
+| Band | System RAM | Default | Next in the chain | Context |
+|---|---|---|---|---|
+| 8–11 GB | 32 GiB | Maple Preview 20B-A1B | Cyber-Tiel Coder 35B-A3B · **Inkling SQ-10** | 64k |
+| 12–15 GB | 64 GiB | **Inkling 2 Mini SQ-10** | **Qwen 3.8 Flash Next** | 64k / 256k |
+| 16–23 GB | 64 GiB | **Inkling 2 Mini SQ-15** | **Qwen 3.8 Flash Next** · Qwen 3.8 27B GSQ-RCO | 128k / 256k |
+| 24–63 GB | 64 GiB | **Inkling 2 Mini SQ-20 (lossless)** | **Qwen 3.8 Flash Next** · GLM 5.3 Flash Maya-XS | 256k |
+| 64–95 GB | 128 GiB | **Inkling 2 Mini SQ-20 (lossless)** | **Qwen 3.8 Flash Next** · GLM 5.3 Flash Maya | 256k |
+| 96 GB+ | 128 GiB | **Inkling 2 Mini SQ-20 (lossless)** | **Qwen 3.8 Flash Next** · Darwin 180B RSI | 256k |
 
-**Ladder 2 — unified / CPU / Apple Silicon**
+**System RAM is part of the recommendation, not an afterthought.** A Strata MoE keeps its experts in host memory, so a band is only real when the RAM column is satisfied too. At 8 GB of VRAM with 32 GiB of RAM, Inkling SQ-10 runs hybrid; the same card with less RAM falls back to Maple. Rows that cannot get the RAM are refused *by name*, naming RAM as the constraint, never silently dropped.
 
-| Band | Default | Also offered |
+**Ladder 2 — unified / CPU / Apple Silicon** (one shared pool)
+
+| Pool | Default | Also offered |
 |---|---|---|
-| 8–15 GB | Cyber-Tiel Coder 35B-A3B UD-IQ3_XXS | Arete 27B Q3 · Maple TQ2_0 |
-| 16–23 GB | Qwen 3.8 27B GSQ-RCO IQ3_S | Arete 27B Q4 |
-| 24 GB+ | Qwen 3.8 27B GSQ-RCO IQ3_S | Arete 27B Q4 · heavier quants as memory allows |
+| 8–15 GB | Maple Preview 20B-A1B | — |
+| 16–23 GB | Cyber-Tiel Coder 35B-A3B UD-IQ3_XXS | Arete 27B Q3 |
+| 24–31 GB | Qwen 3.8 27B GSQ-RCO IQ3_S | Arete 27B Q4 |
+| 32–63 GB | **Inkling 2 Mini SQ-20 (lossless)** | Qwen 3.8 27B GSQ-RCO · Arete 27B Q4 |
+| 64 GB+ | **Inkling 2 Mini SQ-20 (lossless)** | **Qwen 3.8 Flash Next** · GLM 5.3 Flash Maya-XS |
+
+Strata ships a signed, notarised macOS arm64 Metal engine, so unified memory is a first-class Strata target rather than a llama.cpp-only path. SQ-20 is documented for 32 GiB+ of unified memory, which is where Inkling takes the lead on this ladder too.
 
 **Small MoEs reach small cards.** Flint 40B-A2.5B and LFM2.5 24B-A2B offload measured expert layers to the host, so they are placed at 8–16 GB instead of being excluded: LFM2.5 sends 24 of 38 expert layers to the host at 8 GB, Flint 38 of 47. The tier table and the launcher use the same arithmetic, so a band that is advertised is a band that actually starts.
 

@@ -28,7 +28,7 @@ def _module():
 
 
 def _health(module, monkeypatch, *, main, aux=None, remote=(), released=False,
-            declared=None):
+            declared=None, idle=()):
     captured: dict = {}
 
     def send_json(status, payload, extra_headers=None):
@@ -40,6 +40,10 @@ def _health(module, monkeypatch, *, main, aux=None, remote=(), released=False,
     monkeypatch.setattr(module, "_remote_models_or_empty", lambda: list(remote))
     monkeypatch.setattr(
         module.GatewayHandler, "_declared_local_route", staticmethod(lambda role: declared),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        module.GatewayHandler, "_idle_roles", staticmethod(lambda: set(idle)),
         raising=False,
     )
     monkeypatch.setattr(
@@ -130,3 +134,38 @@ def test_health_payload_is_json_serialisable(module, monkeypatch):
     )
 
     assert json.loads(json.dumps(captured["payload"]))["main"] == "yielded"
+
+
+def test_idle_released_model_is_idle_not_down(module, monkeypatch):
+    captured = _health(
+        module, monkeypatch, main=None, aux=None,
+        declared={"kind": "local", "rung_id": "shared-main"}, idle=("main", "aux"),
+    )
+
+    assert captured["status"] == 200
+    assert captured["payload"]["ok"] is True
+    assert captured["payload"]["main"] == "idle"
+    assert captured["payload"]["aux"] == "idle"
+    assert captured["payload"]["cloud_fallback"] is False
+
+
+def test_a_crashed_local_model_still_reports_down(module, monkeypatch):
+    captured = _health(
+        module, monkeypatch, main=None, aux=None,
+        declared={"kind": "local", "rung_id": "shared-main"}, idle=(),
+    )
+
+    assert captured["status"] == 503
+    assert captured["payload"]["ok"] is False
+    assert captured["payload"]["main"] == "down"
+    assert captured["payload"]["aux"] == "down"
+
+
+def test_idle_main_with_ready_aux_keeps_each_state(module, monkeypatch):
+    captured = _health(
+        module, monkeypatch, main=None,
+        aux={"alias": "carwin", "state": "ready"}, idle=("main",),
+    )
+
+    assert captured["payload"]["main"] == "idle"
+    assert captured["payload"]["aux"] == "ready"

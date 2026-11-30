@@ -2243,6 +2243,20 @@ class GatewayHandler(BaseHTTPRequestHandler):
         return None
 
     @staticmethod
+    def _idle_roles() -> set:
+        """Roles the controller reports as idle-released (fresh, bound observation).
+
+        An idle-released model holds no GPU memory but wakes on the next request, so
+        it is not down. Crashed or unknown roles never appear here.
+        """
+        try:
+            meta = provider_model_metadata()
+        except Exception:  # noqa: BLE001 - health must answer even if residency is unavailable
+            return set()
+        return {role for role in ("main", "aux")
+                if isinstance(meta.get(role), dict) and meta[role].get("residency") == "idle"}
+
+    @staticmethod
     def _controller_released() -> bool:
         try:
             with open(CONTROLLER_STATUS, encoding="utf-8-sig") as handle:
@@ -2254,7 +2268,8 @@ class GatewayHandler(BaseHTTPRequestHandler):
         main = resolve_main()
         aux = resolve_aux()
         remote = _remote_models_or_empty()
-        ok = (main is not None) or (aux is not None) or bool(remote)
+        idle = self._idle_roles()
+        ok = (main is not None) or (aux is not None) or bool(remote) or bool(idle)
         declared = self._declared_local_route("main")
         is_api = bool((main or {}).get("is_api"))
         if main is None and remote:
@@ -2267,12 +2282,16 @@ class GatewayHandler(BaseHTTPRequestHandler):
             # "ready" here hid a hosted answer behind a local promise (observed on
             # omarchy: main=ready while every token came from the Nous API).
             main_state = "yielded" if self._controller_released() else "api-fallback"
+        elif main is None and "main" in idle:
+            # Released after idle: no GPU held, wakes on the next request. Not down.
+            main_state = "idle"
         else:
             main_state = (main or {}).get("state", "down")
+        aux_state = (aux or {}).get("state") or ("idle" if "aux" in idle else "down")
         payload = {
             "ok": ok,
             "main": main_state,
-            "aux": (aux or {}).get("state", "down"),
+            "aux": aux_state,
             "remote_models": len(remote),
             "backend": "api-fallback" if is_api else ("local" if main else "none"),
             "local": bool(main) and not is_api,

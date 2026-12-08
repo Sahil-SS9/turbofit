@@ -45,6 +45,43 @@ def test_the_heal_keeps_what_was_already_in_a_profile(tmp_path, monkeypatch):
     assert "turbofit" in payload["providers"]
 
 
+def test_a_home_already_wired_to_the_gateway_is_left_byte_for_byte(tmp_path, monkeypatch):
+    # A user-named provider on the same gateway (e.g. custom:turbofit-local) already serves
+    # Turbofit; adding providers.turbofit made the /model picker list the gateway twice, and
+    # the rewrite reformatted the user's whole config on every start.
+    home = _home(tmp_path, monkeypatch)
+    keyed = (
+        "# keep me\n"
+        "providers:\n"
+        "  custom:turbofit-local:\n"
+        "    base_url: http://127.0.0.1:8091/v1/\n"
+        "    default_model: auto\n"
+        "fallback_providers:\n"
+        "  - provider: custom:turbofit-local\n"
+        "    model: active:main\n"
+    )
+    (home / "config.yaml").write_text(keyed, encoding="utf-8")
+    legacy = "custom_providers:\n- name: local\n  base_url: http://127.0.0.1:8091\n"
+    (home / "profiles" / "turbosouth" / "config.yaml").write_text(legacy, encoding="utf-8")
+
+    assert ensure_provider_registered(base_url="http://127.0.0.1:8091/v1") == []
+    assert (home / "config.yaml").read_text(encoding="utf-8") == keyed
+    assert (home / "profiles/turbosouth/config.yaml").read_text(encoding="utf-8") == legacy
+
+
+def test_a_provider_on_a_different_host_does_not_count_as_wired(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    (home / "config.yaml").write_text(
+        "providers:\n  spark:\n    base_url: http://100.67.226.1:8888/v1\n", encoding="utf-8"
+    )
+
+    ensure_provider_registered(base_url="http://127.0.0.1:8091/v1")
+
+    payload = yaml.safe_load((home / "config.yaml").read_text())
+    assert payload["providers"]["turbofit"]["api"] == "http://127.0.0.1:8091/v1"
+    assert payload["providers"]["spark"]["base_url"] == "http://100.67.226.1:8888/v1"
+
+
 def test_fanning_a_configuration_out_writes_distinct_homes(tmp_path, monkeypatch):
     home = _home(tmp_path, monkeypatch)
 

@@ -1367,6 +1367,39 @@ def _deep_merge_mapping(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> 
     return merged
 
 
+def _gateway_key(url: Any) -> str:
+    """Comparable form of a gateway URL: scheme-less, no trailing slash or ``/v1``."""
+    text = str(url or "").strip().lower().rstrip("/")
+    text = text.split("://", 1)[-1]
+    return text[: -len("/v1")] if text.endswith("/v1") else text
+
+
+def _home_already_wired(payload: Mapping[str, Any], base_url: str | None) -> bool:
+    """True when any provider in *payload* already points at the Turbofit gateway.
+
+    Adding ``providers.turbofit`` next to a user-named entry for the same gateway made the
+    /model picker list the gateway twice, and the rewrite reformatted the whole config.
+    """
+    try:
+        target = _gateway_key(_validated_base_url(base_url))
+    except Exception:  # noqa: BLE001 - an unknown URL means "not wired", never a crash
+        return False
+    entries: list[Any] = []
+    providers = payload.get("providers")
+    if isinstance(providers, Mapping):
+        entries.extend(providers.values())
+    custom = payload.get("custom_providers")
+    if isinstance(custom, list):
+        entries.extend(custom)
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        for field in ("base_url", "api", "url"):
+            if entry.get(field) and _gateway_key(entry[field]) == target:
+                return True
+    return False
+
+
 def ensure_provider_registered(
     *, hermes_home: Path | None = None, base_url: str | None = None,
 ) -> list[str]:
@@ -1374,7 +1407,8 @@ def ensure_provider_registered(
 
     A freshly created profile (TurboSouth included) has no Turbofit provider, so
     ``custom:turbofit`` fails with "Unknown provider" on its first request. This
-    is the heal that runs at plugin registration.
+    is the heal that runs at plugin registration. A home that already reaches the
+    gateway through a provider of its own is left untouched.
     """
     touched: list[str] = []
     for home in hermes_homes(hermes_home):
@@ -1389,6 +1423,8 @@ def ensure_provider_registered(
                 payload = dict(loaded)
         providers = payload.get("providers")
         if isinstance(providers, Mapping) and isinstance(providers.get("turbofit"), Mapping):
+            continue
+        if _home_already_wired(payload, base_url):
             continue
         try:
             updated = configure_hermes(payload, base_url=base_url)

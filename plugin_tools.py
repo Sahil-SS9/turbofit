@@ -1369,9 +1369,8 @@ def _deep_merge_mapping(base: Mapping[str, Any], overlay: Mapping[str, Any]) -> 
 
 def _gateway_key(url: Any) -> str:
     """Comparable form of a gateway URL: scheme-less, no trailing slash or ``/v1``."""
-    text = str(url or "").strip().lower().rstrip("/")
-    text = text.split("://", 1)[-1]
-    return text[: -len("/v1")] if text.endswith("/v1") else text
+    text = str(url or "").strip().lower().rstrip("/").split("://", 1)[-1]
+    return text.removesuffix("/v1")
 
 
 def _home_already_wired(payload: Mapping[str, Any], base_url: str | None) -> bool:

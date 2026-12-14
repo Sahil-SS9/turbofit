@@ -60,8 +60,11 @@ def test_native_installer_excludes_separate_freetoken_candidate() -> None:
 
     selected = module.select_native_runtimes(manifest["runtimes"], set())
 
+    # KENSEI fork: the default production runtime is the atomic-turboquant engine
+    # (references/native-runtimes.json), which replaces upstream's mainline entry.
     assert {item["id"] for item in selected} >= {
-        "mainline-llama.cpp", "prism-llama.cpp", "ik-llama.cpp"
+        "atomic-turboquant", "prism-llama.cpp", "ik-llama.cpp"
     }
+    assert "freetoken" not in {item["id"] for item in selected}
     dflash = module.select_native_runtimes(manifest["runtimes"], {"dflash2-llama.cpp"})
     assert [item["id"] for item in dflash] == ["dflash2-llama.cpp"]

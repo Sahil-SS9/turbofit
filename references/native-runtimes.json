@@ -4,15 +4,15 @@
     {
       "id": "atomic-turboquant",
       "repository": "https://github.com/AtomicBot-ai/atomic-llama-cpp-turboquant.git",
-      "revision": "3cde9e4f83c000627f5e6e7d50b7db7cc473427b",
-      "version": "b10269-1.5.1 (build 11417)",
+      "revision": "309fa9a67cd0ebcece6ba9c1ea3454ab38d6a1eb",
+      "version": "b10298-2.1.1",
       "purpose": "default GGUF production runtime — ONLY fork supporting turbo2/turbo3 KV cache + draft-mtp for Qwen 3.8 27B main and Carwin MoE aux (mainline exits with 'Unsupported cache type: turbo2')",
-      "cuda_binary": "~/.local/share/turbofit/runtimes/atomic-turboquant-3cde9e4f8/build-cuda/bin/llama-server",
+      "cuda_binary": "~/.local/share/turbofit/runtimes/atomic-turboquant-309fa9a/build-cuda/bin/llama-server",
       "live_serving_binary": "/srv/kensei-ai/turbofit/runtime/bin/llama-server",
       "status": "production",
-      "swapped_in": "2026-10-14",
-      "previous_revision": "99279d982 (b10269-1.7.0 build 10733)",
-      "rollback": "cp ~/backups/turbofit-runtime-bin-pre-swap-20261014-030023/* /srv/kensei-ai/turbofit/runtime/bin/"
+      "swapped_in": "2026-12-14",
+      "previous_revision": "3cde9e4f8 (b10269-1.5.1 build 11417)",
+      "rollback": "systemctl --user stop carwin-aux; cd /srv/kensei-ai/turbofit/runtime && mv bin bin.failed && mv bin.prev-20261214T165251 bin; systemctl --user start carwin-aux"
     },
     {
       "id": "prism-llama.cpp",

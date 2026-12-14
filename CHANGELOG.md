@@ -1,6 +1,84 @@
 # Changelog
 
-## Unreleased — the index is the four Hermes suites, and nothing else
+## Unreleased — placement is a policy now, and the goal is one document
+
+- **Fourteen catalog entries could not be downloaded at all.** Auditing every `source` against the Hub
+  found 72 of 86 healthy and 14 unfetchable, in three shapes. Twelve Ternary Bonsai entries were pinned
+  at `839bd570`, a revision the repo no longer serves — the repo is live at `86e89f34` and every file
+  the footprints describe is there at the same size, so the pin moved, not the data. Cyber-Tiel was
+  pinned at Flash-Next's `0669b986` (copy-paste between entries), while its own repo runs at
+  `e59f05c5`. And `qwen3-8-flash-next-strata` pointed at `Qwen/Qwen3.8-Flash-Next-GGUF`, a repository
+  that was never created — Qwen publishes FP8 and FP4, never GGUF for this model — while its recorded
+  68.03 GB footprint is ISTA-DASLab's GSQ-RCO IQ2_XS to the byte (39.226 + 28.800 GB), so the entry now
+  names the provider that actually holds those weights.
+- **The repair is proven by regenerating the footprints, not by reading the diff.** After repointing,
+  all 86 models reproduce with **0 weight_bytes and 0 expert_bytes changed**: the new pins serve
+  byte-identical artifacts, which is what makes moving a pin safe and what would have caught a
+  repoint to the wrong quant.
+- **`scripts/audit-catalog-sources` separates "repo is gone" from "the pin is gone".** The two need
+  different repairs — retire versus repoint — and one entry looked identical to the other in the
+  failure. Run against the previous catalog it reports 14 unfetchable (13 dead pins, 1 gated); against
+  the fixed one, 86 of 86 healthy.
+- **All three cards advertised a C engine that exists nowhere.** Every pack named a colibri binary as
+  on board — `engine/colibri-qwen38` on the Qwen4 and Flash-Next cards, `engine/colibri-deepseek_v41`
+  on DeepSeek — and no repo served either file, no copy existed on disk, and the only built binary is
+  `colibri` at 1,576,736 B, which stops at load on Qwen4 (`attn_qkv.weight expected, found
+  attn_qkv_a.weight`) because the checkpoint splits its 30 Gated DeltaNet layers. A path that 404s
+  reads as "the pack is broken, not the card". Each card now states the gap out loud, which is what
+  the fit contract asks of an incomplete pack, and the live pages were read back by sha256
+  (`8503bdab`, `2a3c8589`, `c04a5c1b`).
+- **`scripts/audit-hf-cards` checks a card against what the Hub actually serves** — claimed paths,
+  undocumented quants, the support block, the ladder, and whether an incomplete pack admits it. It
+  writes `hf-cards/inventory.json` with `--refresh` so `tests/test_card_honesty.py` enforces the same
+  rules offline. Proven by re-injecting the phantom `engine/colibri-qwen38` into the Qwen4 card: two
+  assertions went red, then green on restore.
+- **The three cards are the same product as the repo, and a test now says so.** All three Hugging
+  Face pages were still model-first, with a hand-typed donation line and zero shields, while §8 said
+  the banner is a copy of the README block and TurboFit is named first. A rule that lives only in a
+  document loses to whoever edits the card next. Each card now opens `# TurboFit — <Model>` with the
+  repo link in its first lines and ends with the README's `## Support the work` block verbatim
+  (block sha `2f6455c92614`); uploads were read back from the live pages, not assumed
+  (`4719563`, `968a0035`, `f5c61ce1`). Cards are versioned under `hf-cards/` so
+  `tests/test_card_banners.py` can fail when they drift at all — 10 assertions, no HF credentials.
+- **§11.5 answered: three DeepSeek loop adapters exist, and they contradict each other.** An R5-A
+  recurrent-depth adapter (35.4 M params, 0.0064% of the base) claims LiveCodeBench 75.8 → 84.8 and
+  **+18.2 pts on 1.75-bit Apple Silicon**; a 105 M-parameter "gated workspace" build states that its
+  own loop benefit is *not demonstrated* (held-out loss 0.8034 → 0.7861); a 142 MB
+  `dsv41-loop-r5a300.gguf` already ships converted for `--loop-adapter`. Recorded in `docs/GOALS.md`
+  with the two consequences that matter: a loop adapter is not automatically a gain and needs our own
+  A/B, and the 1.75-bit result is the one relevant to the streaming lane, because it buys back
+  accuracy that quantization spent.
+- **The Mac's delivery channel was broken, not the Mac.** Syncthing was dialling a device identity
+  that no longer exists, so `lastSeen` stayed at zero and nothing queued ever arrived; it had also
+  produced three sync conflicts and was syncing a `.git` worktree pointer to a machine where that
+  path cannot resolve. Stopped and disabled, replaced by tailnet-bound `git://…:9418` (read-only) and
+  an HTTP drop on `:8090`, both proven by cloning over the tailnet.
+
+- **Residency first, streaming last — enforced, not described.**
+  `src/turbofit_runtime/placement.py` picks the first rung that fits
+  (`resident_vram > resident_unified > hybrid_ram > ram_only > stream_vram > disk_cpu`)
+  and `assert_residency_first()` raises if a streaming rung is ever chosen while a
+  resident one would fit. `ram_only` outranks `stream_vram` on purpose: resident RAM
+  costs no disk reads. Vendor-neutral by construction — CUDA, ROCm, Metal (one unified
+  pool), Vulkan and CPU-only hosts; dense models larger than the cards get whole-layer
+  offload instead of being declared unfittable. `scripts/turbofit-placement` exposes it
+  for any host and reads the storage medium, because on a streaming rung throughput is
+  disk bandwidth over per-token expert bytes. 16 tests, including "same capacity on
+  CUDA, ROCm and Vulkan must produce an identical plan".
+- **The spinning-rust question is settled by measurement.** This box's only disk reads
+  **237 MB/s** (`dd iflag=direct bs=16M`). Qwen4 FP8 needs **966 MB** of expert traffic
+  per token (3.02 MB/expert × topk 8 × 40 layers), which predicts 0.25 tok/s and measured
+  **0.23**. The Maple aux lane on the same platter does **26.15 tok/s** decode / 126.79
+  prefill with a cold sample of 26.95 — no cold penalty — because its working set fits RAM
+  after the first pass. A streaming lane is therefore usable exactly when the artifact fits
+  the pool it streams into, and a demo when it does not.
+- **`docs/GOALS.md` is the standing goal** (v0.3): mission, invariants, fit contract,
+  hardware lanes, engine audition order, adapters, the auto-fit pipeline, the tricks,
+  measurement rules, shipping surface, definition of done, the do-not list — with the
+  measured-evidence table kept as §12 and the traceability appendix tying each line to the
+  request that produced it.
+
+## Previous — the index is the four Hermes suites, and nothing else
 
 - **POCKET Darwin 180B runs on Strata — 180B UD-Q4_K_XL on one 24 GB card**
   (`FINAL-Bench/POCKET-Darwin-180B-GGUF` @ `0a6fbf3`, 4 shards, 110.9 GB).

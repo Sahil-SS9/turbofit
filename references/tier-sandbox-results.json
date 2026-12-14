@@ -1,0 +1,150 @@
+{
+  "what": "one record per hardware tier actually run by scripts/turbofit-sandbox",
+  "tiers": [
+    {
+      "tier_gb": 4,
+      "flags_capped": "experts to RAM (mc=40)",
+      "decode_tps": 18.86,
+      "prefill_tps": 22.27,
+      "peak_vram_mib_sample": 3028,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 13.44,
+          "prefill_tps": 22.27,
+          "seconds": 8.6
+        },
+        {
+          "decode_tps": 18.86,
+          "prefill_tps": 20.35,
+          "seconds": 5.3
+        }
+      ],
+      "pre_floor_context": 4096,
+      "invalid_under_context_rule": true,
+      "superseded": true
+    },
+    {
+      "spec": "vram:4/ram:0",
+      "tier_gb": 4,
+      "ram_gb": 0,
+      "flags_capped": "experts to RAM (mc=40)",
+      "ctx": 32768,
+      "parallel": 1,
+      "measured_at_context_floor": true,
+      "decode_tps": 18.28,
+      "prefill_tps": 23.89,
+      "peak_vram_mib_sample": 3225,
+      "peak_rss_mib": 3622,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 16.17,
+          "prefill_tps": 23.89,
+          "seconds": 7.3
+        },
+        {
+          "decode_tps": 18.28,
+          "prefill_tps": 17.32,
+          "seconds": 5.5
+        }
+      ]
+    },
+    {
+      "tier_gb": 8,
+      "flags_capped": "experts to RAM (mc=32)",
+      "decode_tps": 21.56,
+      "prefill_tps": 27.98,
+      "peak_vram_mib_sample": 5582,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 18.06,
+          "prefill_tps": 27.98,
+          "seconds": 6.5
+        },
+        {
+          "decode_tps": 21.56,
+          "prefill_tps": 23.9,
+          "seconds": 4.6
+        }
+      ],
+      "pre_floor_context": 4096,
+      "invalid_under_context_rule": true,
+      "superseded": false
+    },
+    {
+      "tier_gb": 16,
+      "flags_capped": "experts to RAM (mc=8)",
+      "decode_tps": 48.09,
+      "prefill_tps": 59.72,
+      "peak_vram_mib_sample": 12732,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 27.19,
+          "prefill_tps": 59.72,
+          "seconds": 4.1
+        },
+        {
+          "decode_tps": 48.09,
+          "prefill_tps": 44.85,
+          "seconds": 2.1
+        }
+      ],
+      "pre_floor_context": 4096,
+      "invalid_under_context_rule": true,
+      "superseded": false
+    },
+    {
+      "tier_gb": 24,
+      "flags_capped": "resident, PLE on SSD",
+      "decode_tps": 108.16,
+      "prefill_tps": 101.82,
+      "peak_vram_mib_sample": 14914,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 83.74,
+          "prefill_tps": 101.82,
+          "seconds": 1.5
+        },
+        {
+          "decode_tps": 108.16,
+          "prefill_tps": 76.9,
+          "seconds": 1.0
+        }
+      ],
+      "pre_floor_context": 4096,
+      "invalid_under_context_rule": true,
+      "superseded": true
+    },
+    {
+      "spec": "vram:24/ram:0",
+      "tier_gb": 24,
+      "ram_gb": 0,
+      "flags_capped": "resident, PLE on SSD",
+      "ctx": 32768,
+      "parallel": 1,
+      "measured_at_context_floor": true,
+      "decode_tps": 107.07,
+      "prefill_tps": 94.76,
+      "peak_vram_mib_sample": 14911,
+      "peak_rss_mib": 15150,
+      "fits_tier": true,
+      "runs": [
+        {
+          "decode_tps": 105.32,
+          "prefill_tps": 94.76,
+          "seconds": 1.3
+        },
+        {
+          "decode_tps": 107.07,
+          "prefill_tps": 63.45,
+          "seconds": 1.0
+        }
+      ]
+    }
+  ],
+  "note": "The 4 GB record measuring 15,848 MiB was a sampler bug (it counted other GPUs on the host, including the main model). Removed rather than published. Measurement is a delta from baseline now."
+}

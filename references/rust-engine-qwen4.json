@@ -1,0 +1,185 @@
+{
+  "target": "Qwen/Qwen4-35B-A3B, model_type qwen4_moe (architectures: Qwen4MoeForConditionalGeneration)",
+  "verdict": "Portable. Not a rewrite: five of the nine blocks Qwen4 needs already exist in colibri-engine under other names. What is genuinely new is Gated DeltaNet, the n-gram embedding and the PLE layer.",
+  "config": {
+    "layers": 40,
+    "layer_types": {
+      "linear_attention": 30,
+      "full_attention": 10
+    },
+    "hidden_size": 2048,
+    "moe_intermediate": 512,
+    "experts": 256,
+    "top_k": 8,
+    "shared_expert_intermediate": 512,
+    "full_attn": {
+      "q_heads": 16,
+      "kv_heads": 2,
+      "head_dim": 256
+    },
+    "linear_attn": {
+      "conv_kernel": 4,
+      "key_heads": 16,
+      "value_heads": 32,
+      "key_dim": 128,
+      "value_dim": 128
+    },
+    "vocab": 248320,
+    "ctx": 1048576,
+    "hyper_connections": {
+      "count": 4,
+      "lowrank": 256
+    },
+    "indexer": {
+      "budget": 2048,
+      "compress_ratio": 4,
+      "heads": 4,
+      "head_dim": 128
+    },
+    "ngram_heads": 8,
+    "rms_eps": 1e-06,
+    "tie_word_embeddings": false
+  },
+  "reference_impl": "transformers/src/transformers/models/qwen4_moe/modeling_qwen4_moe.py (128,141 B, fetched 2026-12-07). HF repo ships no modeling file - qwen4_moe lands via transformers itself.",
+  "class_to_existing_code": {
+    "Qwen4MoeTextGatedDeltaNet": "NEW mixer. Cousin of KimiK3's KDA (crates/colibri-engine, linear/delta-rule path) but not the same rule - conv k=4, 16 key / 32 value heads, 128 dims. Cheapest route: clone the KDA mixer and swap the delta rule.",
+    "Qwen4MoeTextAttention": "EXISTS - GQA family (MinimaxM2/Maple path) at 16Q/2KV/head_dim 256.",
+    "Qwen4MoeTextQSAIndexer": "EXISTS as GlmMoeDsa's DSA sparse indexer; needs QSA's budget/compress_ratio parameters, which are config-driven.",
+    "Qwen4MoeTextGatedResidual": "EXISTS - this is DeepseekV4's Hyper-Connections (hc_count 4 / hc_lowrank 256 match DSV4's hc_mult 4 exactly), including hc_split_sinkhorn.",
+    "Qwen4MoeTextSparseMoeBlock + TopKRouter": "EXISTS - Maple's softmax router with 256 experts top-8 is the same shape (RouterScore::Softmax).",
+    "Qwen4MoeTextExperts": "EXISTS - routed-expert matmuls, already the int2 disk-streamed path.",
+    "Qwen4MoeTextNGramEmbedding": "NEW but small - heads_per_ngram 8 lookup tables.",
+    "Qwen4MoeTextPLELayer": "NEW - and it is the same PLE we already keep off the GPU on the llama.cpp lane. Passive table, SSD or RAM, never VRAM.",
+    "MTP head": "EXISTS - NemotronH's load_mtp path, already validated with a separate head file."
+  },
+  "why_streaming_pays_here": {
+    "expert_params_total": 32212254720,
+    "expert_bytes_bf16": 64424509440,
+    "expert_bytes_int2": 10066329600,
+    "one_expert_int2_bytes": 983040,
+    "expert_reads_per_token": 320,
+    "cold_bytes_per_token_int2": 314572800,
+    "note": "At 2 bits the whole expert bank is ~9.9 GB, so it fits in system RAM on a 16 GB machine and streams from SSD beneath that. The Intel/AMD/ARM story is the same code with a different backend: experts never need to be on a discrete card at all."
+  },
+  "effort": {
+    "reusable": [
+      "MoE block + softmax router + routed experts",
+      "GQA attention",
+      "hyper-connections",
+      "DSA-style indexer",
+      "MTP head plumbing",
+      "int2 expert kernels + LFRU disk cache"
+    ],
+    "new": [
+      "Gated DeltaNet mixer",
+      "n-gram embedding",
+      "PLE layer",
+      "qwen4_moe config parse + layer_kind interleave",
+      "tensor-name map for the qwen4 checkpoint"
+    ],
+    "risk": "The linear/full interleave means 30 of 40 layers have no KV cache at all; the existing attention-cross-comparison harness assumes a KV cache exists, so measurement tooling needs updating too.",
+    "honest_estimate": "Not a weekend. The reusable parts make it weeks rather than months, and the first checkpoint that must pass is bit-exactness against the transformers reference on a short prompt."
+  },
+  "status": "TIERS 1-2 DONE (config parsing + KV/probe accounting). Runtime NOT implemented - Qwen4 is still parsed, not servable: no forward path for the 30 DeltaNet or 10 attention layers, no n-gram branch, no PLE.",
+  "tier_1_config": {
+    "commit": "c829119 (local in ~/Projects/SpeedyColibri; origin is GriffinPilz/SpeedyColibri, so this is not pushed)",
+    "files": [
+      "crates/colibri-core/src/config.rs (+829/-1)"
+    ],
+    "added": [
+      "Arch::Qwen4Moe variant",
+      "Config::from_json_qwen4",
+      "dispatch before the MiniMax-M3 text_config fallthrough",
+      "new Config fields: index_compress_ratio, index_kv_heads, kda_k_heads, kda_k_head_dim, output_gate_sigmoid, ngram_size, ngram_vocab_base, split_ngram_parts, heads_per_ngram, ple_*"
+    ],
+    "evidence": "test loads_qwen4_shape_from_the_real_config reads the actual /home/sovthpaw/Models/hf/Qwen4-35B-A3B/config.json (not a hand-written fixture) and asserts arch, 40 layers, and exactly (30 Kda, 10 Attn). cargo test -p colibri-core: 46 passed, 0 failed.",
+    "five_tests": [
+      "loads_qwen4_shape_from_the_real_config",
+      "qwen4_falls_back_to_the_full_attention_interval",
+      "qwen4_rejects_an_unknown_layer_type",
+      "qwen4_rejects_a_stack_with_no_full_attention_layer",
+      "qwen4_leaves_unstated_router_and_hc_values_unpinned"
+    ]
+  },
+  "reuses": {
+    "gated_deltanet": "crates/colibri-engine/src/kda.rs (LayerKind::Kda) - Kimi Delta Attention, delta-rule mixer with fixed-size state",
+    "hyper_connections": "DeepseekV4 path via hc_mult / hc_sinkhorn_iters / hc_eps",
+    "sparse_indexer": "GlmMoeDsa DSA fields",
+    "moe": "existing 256-expert top-8 path"
+  },
+  "genuinely_new": [
+    "n-gram embedding branch (ngram_size 3, 10M base vocab, 128 split parts, 8 heads per n-gram)",
+    "PLE per-layer-token embeddings (embed 2048, conv kernel 4, layer_ids [2])",
+    "sigmoid output gate"
+  ],
+  "known_landmine": "colibri-engine/src/lib.rs:1287 - the HC-head probe keys off hc_mult > 0 and is NOT arch-gated, so it fires for Qwen4 before the HC path is wired. Gate it by arch before any weight load.",
+  "next_tiers": [
+    "forward: route the 30 linear_attention layers through kda.rs and the 10 full_attention through the GQA+DSA path",
+    "wire hyper-connections for Qwen4 (reusing the V4 hc_pre/hc_post)",
+    "n-gram embedding + PLE",
+    "load real weights and require TOKEN-LEVEL equality against llama.cpp on a fixed prompt before calling it shipped"
+  ],
+  "why_it_matters": "the expert bank is 10.1 GB at int2, ~983 KB per expert, ~0.31 GB per cold token - which is exactly what makes disk->RAM streaming put Qwen4 on machines with no GPU at all",
+  "colibri_test_state": {
+    "workspace": "438 passed, 0 failed (cargo test --workspace --no-fail-fast)",
+    "colibri_core": "46 passed, 0 failed - 5 Qwen4-specific, incl. loads_qwen4_shape_from_the_real_config which parses the REAL checkpoint and asserts (30 Kda, 10 Attn)",
+    "colibri_kernels": "14 passed, 0 failed",
+    "fixture_bug_fixed": "two kernel tests were panicking on 'attempt to subtract with overflow' because the fixture cast to i8 BEFORE subtracting 100, so %200 values 128..199 wrapped negative. It was a fixture defect, not a kernel defect - and it means those two tests had never actually run a valid input. Fixed in SpeedyColibri commit b08218a."
+  },
+  "new_runtime_landmines": [
+    "colibri-engine/src/lib.rs:1287 - the HC-head probe keys off hc_mult > 0 with NO arch gate, so it fires for Qwen4 before hyper-connections are wired. Gate it by arch before any Qwen4 weight load.",
+    "KvCache::allocates_gqa_kv has no Qwen4 arm - it must learn that only the 10 full-attention layers hold a growing KV cache while the 30 DeltaNet layers hold fixed-size recurrent state (fixed_bytes, not per-token)."
+  ],
+  "grounded_from_tensor_shapes": {
+    "note": "these came from the safetensors shard headers, not from the config - which is why they can be trusted over a config-only reading",
+    "gated_deltanet_is_rectangular": "in_proj_qkv is [8192, 2048] = 2048 q + 2048 k + 4096 v, so the value side is 32 heads x 128 and the KEY side is 16 x 128. Collapsing them mis-sizes in_proj_qkv (12288 vs the real 8192). Hence kda_k_heads/kda_k_head_dim as separate fields.",
+    "output_gate_is_shape_visible": "q_proj is [8192, 2048] = 2 x 16 x 256 - query and gate are concatenated, confirming output_gate_sigmoid is real, not cosmetic",
+    "indexer_grounded": "exactly 10 self_attn.indexer.* groups exist in the 33-shard index - one per full-attention layer, none on the linear ones, which is what idx_type encodes"
+  },
+  "tier_2_kv_and_probe": {
+    "commit": "29ad40a (local in ~/Projects/SpeedyColibri)",
+    "done": [
+      "KvCache::allocates_gqa_kv gains an explicit Qwen4 arm - Qwen4 is NOT is_gqa() (30/40 layers are linear attention) yet its 10 attention layers still need k_full/v_full. Omitting it under-counts the largest KV term in the serve reservation.",
+      "KvCache::for_model calls enable_kda for Qwen4, same as Kimi-K3 - the 30 DeltaNet layers carry fixed-size recurrent state, not KV rows.",
+      "The model-level HC-head probe is now gated on Arch::DeepseekV4 instead of 'hc_mult > 0'. Qwen4 declares hc_count 4, so the flag alone fired a DeepSeek-V4 tensor probe for an arch whose HC path is not wired - a wrong-arch load dressed up as a config match."
+    ],
+    "tests": [
+      "only_the_ten_attention_layers_are_charged_for_kv: (30 Kda, 10 Attn) and kv_layers == 10, parsed from the real checkpoint",
+      "qwen4_gets_the_gqa_buffers_despite_not_being_is_gqa: is_gqa() false AND allocates_gqa_kv true"
+    ],
+    "workspace": "440 passed, 0 failed"
+  },
+  "tier_3_forward_pass": {
+    "commit": "94b859f (SpeedyColibri, local - upstream is not ours, so not pushed)",
+    "status": "Qwen4 EXECUTES at tiny scale. Still not servable on the real checkpoint.",
+    "implemented": [
+      "hybrid per-layer dispatch (KDA for 30 linear_attention layers, GQA for 10 full_attention)",
+      "MoE on all 40 layers, 256 experts top-8, gated shared expert",
+      "hyper-connections at both sublayers and at model level",
+      "packed q_proj split with the sigmoid gate APPLIED before o_proj",
+      "partial rotary 0.25"
+    ],
+    "not_implemented_and_not_faked": [
+      "n-gram embedding",
+      "PLE",
+      "MTP",
+      "DSA indexer (tensors differ from GLM, so attention runs dense - same status as V4)"
+    ],
+    "tests": "446 passed / 0 failed workspace-wide, verified by a full run (440 baseline + 6 new)",
+    "hc_tensor_names_qwen4": [
+      "layers.{N}.attn_hyper_connection.hc_norm.weight [8192]",
+      "layers.{N}.attn_hyper_connection.input_mix_weight_down.weight [256,8192]",
+      "layers.{N}.attn_hyper_connection.input_mix_weight_up.weight [8192,256]",
+      "layers.{N}.attn_hyper_connection.block_inject_weight.weight [4,8192]",
+      "layers.{N}.mlp_hyper_connection.* (same four)",
+      "model.hyper_connection_mixer.hc_norm / input_mix_weight_down / input_mix_weight_up"
+    ],
+    "correction": "Qwen4 hyper-connections are NOT DeepSeek-V4's: V4 uses hc_head_fn/hc_head_base/hc_head_scale with Sinkhorn and has no model-level block_inject. Re-enabling the V4-gated probe for Qwen4 would have asked for tensors the checkpoint lacks.",
+    "still_unverified": [
+      "numerical agreement with the reference implementation on real weights",
+      "whether q is scaled by dk^-0.5 inside the recurrence (taken from FLA/K3 convention)",
+      "whether top-k router weights are always renormalised (config says norm_topk false, reference default says yes)",
+      "router activation: config parses Sigmoid, reference router is softmax"
+    ]
+  }
+}

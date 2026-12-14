@@ -1,0 +1,327 @@
+{
+  "schema": "turbofit.quant-selection/v1",
+  "updated": "2026-12-07",
+  "objective": "best quality that fits the tier, not the largest quant that fits the tier",
+  "why": [
+    "Uniform quantisation spends bits equally across every tensor. Qwen4 has 256 routed experts per layer that are already cheap to compress, and a dense path (attention, output head, shared experts) where bits actually buy accuracy.",
+    "ISTA's GSQ-RCO assigns a quantisation type per tensor by gradient search - 161 choices per build - so dense tensors draw from IQ4_XS/Q4_K/Q5_K/Q6_K while routed experts draw from Q1_0..IQ3_S. The result is that a 3.25 bpw build outperforms larger uniform builds.",
+    "Consequence for lane selection: the smallest file that reaches the quality ceiling beats the biggest file that fits the card. Ranking by size picks the wrong artifact."
+  ],
+  "quality_evidence": {
+    "source": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF model card, 5 benchmarks (task average), BF16 = 75.91",
+    "measurement_note": "AIME25 and GPQA-Diamond carry ~2 point standard errors; Terminal-Bench 2.1 and DeepSWE ran one seed. A gap under ~2 points is noise, so IQ3_XXS and IQ3_S are a tie on quality and IQ3_XXS wins on size.",
+    "builds": [
+      {
+        "build": "IQ3_XXS",
+        "bpw": 3.25,
+        "gpu_gb": 14.03,
+        "total_gb": 15.54,
+        "task_avg": 76.08,
+        "of_bf16_pct": 100.2
+      },
+      {
+        "build": "IQ3_S",
+        "bpw": 3.5,
+        "gpu_gb": 15.11,
+        "total_gb": 16.61,
+        "task_avg": 74.67,
+        "of_bf16_pct": 98.4
+      },
+      {
+        "build": "Q2_K_XL",
+        "bpw": 3.0,
+        "gpu_gb": 12.96,
+        "total_gb": 14.46,
+        "task_avg": 72.88,
+        "of_bf16_pct": 96.0
+      },
+      {
+        "build": "IQ2_S",
+        "bpw": 2.75,
+        "gpu_gb": 11.88,
+        "total_gb": 13.39,
+        "task_avg": 72.31,
+        "of_bf16_pct": 95.3
+      },
+      {
+        "build": "BF16",
+        "bpw": 16.0,
+        "gpu_gb": null,
+        "total_gb": 69.06,
+        "task_avg": 75.91,
+        "of_bf16_pct": 100.0
+      }
+    ],
+    "conclusion": "IQ3_XXS is the quality ceiling of the family and is 53.5 GB smaller than BF16. Any tier that can hold it should run it instead of a larger uniform quant."
+  },
+  "measured_here": {
+    "host": "omarchy, 1x RTX 3090 sm_86 (experiments pinned to GPU 1), 200 tokens, temp 0",
+    "note": "VRAM is the process footprint, measured by sweep, not the file size: a MoE keeps most of the file in page cache and streams expert pages.",
+    "runs": [
+      {
+        "artifact": "unsloth UD-IQ2_XXS",
+        "file_gb": 22.4,
+        "ceiling_gb": 24,
+        "vram_mib": 11305,
+        "decode_tps": 114.66,
+        "prefill_tps": 61.5
+      },
+      {
+        "artifact": "unsloth UD-IQ2_XXS",
+        "file_gb": 22.4,
+        "ceiling_gb": 8,
+        "vram_mib": 8837,
+        "decode_tps": 44.22,
+        "prefill_tps": 38.92
+      },
+      {
+        "artifact": "unsloth UD-IQ2_XXS",
+        "file_gb": 22.4,
+        "ceiling_gb": 4,
+        "vram_mib": 4985,
+        "decode_tps": 25.8,
+        "prefill_tps": 23.61
+      },
+      {
+        "artifact": "bartowski IQ3_XXS",
+        "file_gb": 26.0,
+        "ceiling_gb": 24,
+        "vram_mib": 15375,
+        "decode_tps": 105.03,
+        "prefill_tps": 64.38
+      },
+      {
+        "artifact": "bartowski IQ3_XXS",
+        "file_gb": 26.0,
+        "ceiling_gb": 16,
+        "vram_mib": 12651,
+        "decode_tps": 44.71,
+        "prefill_tps": 42.15
+      },
+      {
+        "artifact": "bartowski IQ3_XXS",
+        "file_gb": 26.0,
+        "ceiling_gb": 8,
+        "vram_mib": 10221,
+        "decode_tps": 33.55,
+        "prefill_tps": 33.68
+      },
+      {
+        "artifact": "ISTA GSQ-RCO IQ3_XXS + PLE table (Q8_0)",
+        "file_gb": 37.3,
+        "ceiling_gb": 24,
+        "vram_mib": 14293,
+        "decode_tps": 20.83,
+        "prefill_tps": 13.65,
+        "note": "weights 14.29 GiB resident as published; the 21.76 GB PLE table is mmap-streamed from disk because it cannot also fit a 24 GB card, and that read dominates: 20.83 tok/s warm, 19.48 on a second run once the file was in page cache, versus 105.03 for the uniform single-file build"
+      },
+      {
+        "artifact": "bartowski IQ3_XXS - its PLE tensor lives INSIDE the single file",
+        "file_gb": 26.0,
+        "ceiling_gb": 24,
+        "vram_mib": 15375,
+        "decode_tps": 105.03,
+        "note": "the build that runs at 105 tok/s also carries per_layer_token_embd.weight: the PLE does not have to be in VRAM and does not have to be fast-memory. It only has to be loaded the same way as the rest of the weights."
+      },
+      {
+        "artifact": "bartowski/Qwen4-35B-A3B-IQ3_XXS.gguf",
+        "flags": "-ngl 999 --fit off -ot per_layer_token_embd\\.weight=CPU",
+        "ctx": 4096,
+        "ceiling_gb": 24,
+        "vram_mib": 15589,
+        "cuda0_buffer_mib": 14650,
+        "ple_tensor_mib": 10986,
+        "ple_placement": "lazy read enabled - mmap'd from the GGUF on disk, never copied into a CUDA buffer",
+        "decode_tps_cold": 21.02,
+        "decode_tps": 107.52,
+        "prefill_tps": 58.9,
+        "verdict": "best lane measured here: the passive table stays on SSD, the weights stay on the card, and it is FASTER than full offload (107.52 vs 105.03) because the 10.99 GiB table no longer evicts weights",
+        "log_evidence": "I add: tensor per_layer_token_embd.weight (size = 10986 MiB) lazy read enabled | I load_tensors: CUDA0 model buffer size = 14649.99 MiB"
+      }
+    ]
+  },
+  "tiers": [
+    {
+      "tier_gb": 4,
+      "winner": "unsloth UD-IQ2_XXS",
+      "lane": "stream-gguf",
+      "measured_vram_mib": 4985,
+      "measured_decode_tps": 25.8,
+      "why": "the only artifact measured under a 4 GB ceiling, and it holds under 5 GiB",
+      "loop_adapter": "unavailable: llama.cpp has no recurrent-depth path",
+      "harness_adapter": "applicable once converted to a llama.cpp LoRA"
+    },
+    {
+      "tier_gb": 8,
+      "winner": "unsloth UD-IQ2_XXS",
+      "lane": "stream-gguf",
+      "measured_vram_mib": 8837,
+      "measured_decode_tps": 44.22,
+      "alternate": {
+        "artifact": "bartowski IQ3_XXS",
+        "measured_vram_mib": 10221,
+        "measured_decode_tps": 33.55,
+        "note": "higher quality, 1.4 GB over an 8 GB card and 24% slower - does not fit, so it is the 12 GB tier's answer"
+      },
+      "loop_adapter": "unavailable: llama.cpp has no recurrent-depth path"
+    },
+    {
+      "tier_gb": 12,
+      "winner": "bartowski IQ3_XXS",
+      "lane": "resident-gguf or stream-gguf",
+      "measured_vram_mib": 10221,
+      "measured_decode_tps": 33.55,
+      "why": "quality ceiling of the family fits from 12 GB once experts are partly offloaded",
+      "loop_adapter": "unavailable on llama.cpp; IM4 GPTQ path exists for vLLM"
+    },
+    {
+      "tier_gb": 16,
+      "winner": "bartowski IQ3_XXS",
+      "lane": "resident-gguf",
+      "measured_vram_mib": 12651,
+      "measured_decode_tps": 44.71
+    },
+    {
+      "tier_gb": 24,
+      "winner": "ISTA GSQ-RCO IQ3_XXS",
+      "fallback": "bartowski IQ3_XXS",
+      "lane": "resident-gguf",
+      "measured_vram_mib": 15375,
+      "measured_decode_tps": 105.03,
+      "why": "same task average as IQ3_S within noise at 1.1 GB smaller, and it is the smallest artifact at the quality ceiling; the uniform bartowski build is the measured, always-loadable fallback",
+      "blocker": "ISTA ships part 1 of 2 only; llama.cpp demands a second shard. Confirm by supplying the n-gram table as shard 2 (--ple/--shard) or by a single-file rewrite before promoting ISTA above the fallback.",
+      "measured_extra": {
+        "ista_with_ple_shard": {
+          "vram_mib": 14293,
+          "decode_tps": 20.83,
+          "prefill_tps": 13.65
+        },
+        "bartowski_ple_in_file": {
+          "vram_mib": 15375,
+          "decode_tps": 105.03,
+          "prefill_tps": 64.38
+        },
+        "verdict": "PLE on disk is fine - that is what the fast build does. The 5x loss was caused by loading the table as a SEPARATE --ple shard, which is not kept warm the way the main model mmap is, not by the table living on the hard drive. Fix is to merge the shards into one file (llama-gguf-split --merge) so the table is paged like every other weight, which is exactly what bartowski's single-file build proves by running at 105.03 tok/s with its PLE inside the file."
+      }
+    },
+    {
+      "tier_gb": 48,
+      "winner": "ISTA GSQ-RCO IQ3_XXS with the PLE table resident in VRAM",
+      "fallback": "bartowski IQ3_XXS (105.03 tok/s, no PLE dependency)",
+      "why": "at 48 GB the choice is no longer about fitting - it is about not wasting the card. A uniform Q4_K_M is 19 GB larger than IQ3_XXS and does not beat it on the published task average, so the bigger file buys nothing but headroom loss.",
+      "note": "headroom is not wasted: it buys 1M context (0.79 GiB per 32k of KV) and a second resident model",
+      "measured_extra": {
+        "hypothesis": "at 48 GB the 14.29 GiB of weights and the 21.76 GB PLE table both fit, which should remove the disk read that costs ISTA 5x on a single 24 GB card. Not yet measured: GPU 0 holds the live strata (~23.5 GiB), so the two-card run needs a maintenance window."
+      }
+    },
+    {
+      "tier_gb": 80,
+      "winner": "ISTA GSQ-RCO IQ3_XXS",
+      "fallback": "Q8_0 uniform (55.87 GB) only when bit-exactness matters",
+      "why": "IQ3_XXS already matches BF16's task average within noise; Q8_0 costs 40 GB more for a difference the benchmark cannot resolve"
+    }
+  ],
+  "universal_rules": [
+    "Rank candidates by published task average per byte, not by size. The winner is the smallest artifact at the quality ceiling that the tier can hold.",
+    "Never promote a quant to a tier on file size alone: measure the process footprint, because a MoE streams expert pages and its VRAM is well below its file size.",
+    "Score any gap under ~2 points on this benchmark as a tie and break the tie on size and speed.",
+    "Attach the looping adapter on every tier where the serving engine can run it, not only the tier it was first tested on.",
+    "Measure the whole artifact, not the weights file: an add-on table that streams from disk can cost 5x throughput while fitting the card perfectly. A quality ceiling is only worth taking when the auxiliary tensors are resident too.",
+    "Judge an auxiliary table by how it is loaded, not where it lives. A table inside the main file pages like a weight and stays warm; the same table passed as a separate shard can cost 5x. Merge shards into one file before concluding that a quant is slow."
+  ],
+  "addons": {
+    "loop_adapter": {
+      "artifact": "halofx/Qwen4-35B-A3B-Looping-Adapter",
+      "size_mib": 3.0,
+      "scope": "every tier whose serving engine supports it - it is a 3 MB runtime sidecar, so cost is never the reason to leave it off",
+      "engine_dependency": "vLLM / qwengine only (VLLM_PLUGINS=qwen4_looping, QWEN4_LOOP_PASSES, QWEN4_LOOP_STRENGTH). llama.cpp has no recurrent-depth path, so GGUF lanes cannot carry it today.",
+      "default": "on wherever the engine supports it, toggleable per request"
+    },
+    "harness_adapter": {
+      "artifact": "krisclarkdev/qwen4-35b-a3b-harness-lora",
+      "status": "found and compatible with HF/vLLM only; blocked on llama.cpp by a fused-tensor boundary",
+      "detail": "LoRA r=32 alpha=64 over 12 target modules, GRPO-trained on real agent-harness rollouts. Reported effect: -51% LLM calls, -75% prompt tokens, timeouts 5 to 0, pass rate +1.3 (no regression).",
+      "caveat": "trained against MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF, not the stock weights in the catalog, so applying it to stock Qwen4 is off-distribution and must be measured before it is defaulted on",
+      "shipped_formats": "the fused GGUFs cannot be applied as a LoRA; the PEFT safetensors must be converted with convert_lora_to_gguf.py",
+      "toggle": "llama.cpp --lora-init-without-apply plus POST /lora-apply, so it is a per-request switch rather than a restart",
+      "evidence": {
+        "converted": "PEFT safetensors -> llama.cpp LoRA with convert_lora_to_gguf.py: 620 tensors, 84,708,512 bytes, adapter.type/alpha present, 310 distinct target modules including ssm_alpha/ssm_beta/ssm_out (Gated DeltaNet) and the shared experts",
+        "load_error": "llama_adapter_lora_init_from_file_ptr: failed to apply lora adapter: LoRA tensor 'blk.0.attn_gate.weight' does not exist in base model (hint: maybe wrong base model?)",
+        "diagnosis": "not a wrong base. The adapter targets attn_gate (lora_a 2048x32, lora_b 32x4096) while every Qwen4 GGUF carries the fused attn_qkv_gate (2048x12288) - q, k and v share the tensor and the gate is one third of its output. Checked bartowski IQ3_XXS, unsloth UD-IQ2_XXS and the adapter's own declared base MouseWurX/Qwen4-35B-A3B-Uncensored-GGUF: all three carry attn_qkv_gate and none carries attn_gate.",
+        "implication": "the shipped fused GGUFs cannot be applied as LoRA for the same reason, which is consistent with them being merged weights rather than adapter pairs"
+      },
+      "paths_to_use_it": [
+        "HF/vLLM lane: the PEFT adapter applies natively to the base checkpoint, no fusion problem",
+        "llama.cpp, merged (loses the toggle): fold lora_b@lora_a into the gate slice and emit a merged GGUF",
+        "llama.cpp, adapter (keeps the toggle): teach the LoRA loader to address a column range of attn_qkv_gate - an engine patch, not a config change"
+      ],
+      "toggle_note": "--lora-init-without-apply plus POST /lora-apply is a per-request switch and works as soon as the tensor mapping is solved"
+    },
+    "mtp_head": {
+      "status": "present but inert in the pinned build",
+      "detail": "the GGUF carries blk.40.nextn.* tensors and llama.cpp logs them as unused. ISTA reports 34-55% drafted-token acceptance and 1.1-1.3x generation speed when MTP is enabled on their build.",
+      "action": "no flag exists for it in the pinned llama.cpp, so this is a tracked engine upgrade worth 10-30% throughput on every tier, not a config change"
+    }
+  },
+  "ple_placement_study": {
+    "question": "Should the passive per_layer_token_embd table live in VRAM, page cache, or on SSD?",
+    "answer": "Not in VRAM. Keeping it off the card is faster on decode in every configuration tested.",
+    "artifact": "bartowski/Qwen4-35B-A3B-IQ3_XXS.gguf (PLE tensor = 10,986 MiB)",
+    "host": "one RTX 3090, 4096 ctx, 120 generated tokens",
+    "runs": [
+      {
+        "ple": "in VRAM (default -ngl 999, full offload)",
+        "flags": "-ngl 999 --fit off",
+        "vram_mib": 15375,
+        "decode_tps": 105.03,
+        "prefill_tps": 64.38
+      },
+      {
+        "ple": "lazy from SSD (default auto, >4 GiB lazy-read)",
+        "flags": "-lzm auto -ot per_layer_token_embd\\.weight=CPU",
+        "vram_mib": 15589,
+        "decode_tps": 107.52,
+        "prefill_tps": 58.9,
+        "log_evidence": "tensor per_layer_token_embd.weight (size = 10986 MiB) lazy read enabled"
+      },
+      {
+        "ple": "resident in page cache (RAM, still zero VRAM)",
+        "flags": "-lzm off -ot per_layer_token_embd\\.weight=CPU",
+        "vram_mib": 15567,
+        "decode_tps": 112.25,
+        "prefill_tps": 38.1
+      }
+    ],
+    "caveat": "prefill numbers are noisy on this host: a qemu VM was consuming ~500% CPU during the runs. Decode ordering was stable across repeats; prefill ordering was not.",
+    "unavailable_here": "-lzm on-direct (direct file reads, llama.cpp PR #28136) is not merged in this checkout; 'invalid value' on -lzm. Values accepted: on | auto | off.",
+    "upstream": {
+      "llama.cpp#27794": "added on-demand row reads for the per-layer embedding table",
+      "llama.cpp#27969": "renamed the control to --lazy-mode/-lzm; default auto lazy-reads marked tensors above 4 GiB",
+      "llama.cpp#28136": "open PR: direct reads ('on-direct'), reads rows at a file offset instead of faulting 4 KiB pages; reported >2x prefill on GB10",
+      "llama.cpp#28355": "a lazy table lives only in page cache, so unrelated disk activity evicts it and the next prefill returns to SSD; forcing residency uses -lzm off"
+    },
+    "policy": [
+      "Never place the PLE in VRAM while a main model needs that VRAM.",
+      "On a box with RAM to spare, -lzm off is the best decode configuration; the table sits in page cache, still zero VRAM.",
+      "On a box without the RAM, -lzm auto (lazy from SSD) is the correct default - that is exactly the small-box case.",
+      "When #28136 lands, take on-direct for both: rows read at an offset, no 4 KiB page faults."
+    ]
+  },
+  "aux_kernel_port": {
+    "what": "AVX2 maddubs int-dot ported from the C engine (c/idot.h) into the Rust port's colibri-kernels crate, plus vectorised bf16/f32 arms",
+    "tests": "13 kernel tests pass; integer accumulators (dot_i8, dot_i2_i8, unpack_i2_to_i8) bit-exact to the scalar oracle on all shapes, tails and negatives; 252 colibri-engine tests pass",
+    "verified_here_runs": [
+      {
+        "decode_tps": 2.19
+      },
+      {
+        "decode_tps": 2.2
+      }
+    ],
+    "before_tps": 0.351,
+    "after_tps": 2.2,
+    "speedup": 6.27,
+    "still_blocked_by": "threading, not SIMD: the Rust engine is single-threaded while the C engine splits matmul rows across OpenMP threads; ~300 ms/token of int2 work still runs on one core",
+    "gate": "20 tok/s - the lane correctly FAILS its own bench at 2.20"
+  }
+}

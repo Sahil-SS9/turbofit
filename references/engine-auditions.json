@@ -1,0 +1,443 @@
+{
+  "what": "engine auditions per hardware tier - measured, not assumed",
+  "rule": "the engine that wins a tier is the one measured winning there",
+  "results": [
+    {
+      "engine": "coli serve (rust)",
+      "tier": "cpu-only",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8090",
+      "ctx": 8192,
+      "model": "",
+      "label": "Maple 20B-A1B TQ2_0, streamed from HDD",
+      "decode_tps": 2.01,
+      "prefill_tps": 0.0,
+      "prompt_tokens": 30,
+      "completion_tokens": 128,
+      "wall_s": 63.56,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false",
+      "when": "2026-12-07 15:22"
+    },
+    {
+      "engine": "llama.cpp (cpu, -ngl 0)",
+      "tier": "cpu-only",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8089",
+      "ctx": 65536,
+      "model": "",
+      "label": "Maple 20B-A1B TQ2_0 GGUF, -ngl 0",
+      "decode_tps": 25.48,
+      "prefill_tps": 121.79,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 3.99,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false",
+      "when": "2026-12-07 15:22"
+    },
+    {
+      "engine": "llama.cpp (cuda) +MTP",
+      "tier": "48",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8095",
+      "ctx": 1048576,
+      "model": "",
+      "label": "Qwen4 IQ3_XXS, harness LoRA, MTP draft n=1",
+      "decode_tps": 105.09,
+      "prefill_tps": 27.16,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 2.02,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false",
+      "when": "2026-12-07 15:23"
+    },
+    {
+      "engine": "llama.cpp (cpu, -ngl 0)",
+      "tier": "cpu-only",
+      "ok": false,
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "endpoint": "http://127.0.0.1:8490",
+      "when": "2026-12-07 15:33"
+    },
+    {
+      "engine": "llama.cpp (cpu, -ngl 0)",
+      "tier": "cpu-only",
+      "ok": false,
+      "error": "server crashed on startup (backtrace in server_run, no health) running Qwen4 IQ3_XXS with -ngl 0",
+      "endpoint": "http://127.0.0.1:8490",
+      "ctx": 8192,
+      "label": "Qwen4 IQ3_XXS, 16 threads, CUDA build with -ngl 0",
+      "when": "2026-12-07 15:33"
+    },
+    {
+      "engine": "llama.cpp (cuda, n-cpu-moe 999, load-mode none)",
+      "tier": "ram-tier",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8096",
+      "ctx": 65536,
+      "model": "DeepSeek-V4.1-Flash-1017 UD-IQ1_S (217 GB on disk)",
+      "label": "experts in RAM, attention on 2x3090",
+      "decode_tps": 1.82,
+      "prefill_note": "48 tokens in 26.4 s wall including 14-token prefill",
+      "rss_gib": 108.7,
+      "load_s": 690,
+      "accelerator": "2x RTX 3090, -ts 1,1, -ub 256 -b 256",
+      "denominator": "n_predict=48, temperature=0",
+      "when": "2026-12-07 16:11"
+    },
+    {
+      "engine": "llama.cpp (cuda) + MTP, harness LoRA",
+      "tier": "48 GB, post-start warmup",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8095",
+      "ctx": 1048576,
+      "model": "Qwen4-35B-A3B IQ3_XXS",
+      "label": "cold-to-warm sequence, 128 tokens each",
+      "decode_tps": 99.96,
+      "sequence": {
+        "request_1": 17.44,
+        "request_2": 94.35,
+        "request_3": 99.96
+      },
+      "denominator": "n_predict=128, temperature=0, cache_prompt=false",
+      "when": "2026-12-07 16:14"
+    },
+    {
+      "engine": "llama.cpp (cuda) + MTP",
+      "tier": "48 GB",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8095",
+      "ctx": 1048576,
+      "model": "",
+      "label": "Qwen4 IQ3_XXS, warm-then-measure",
+      "decode_tps": 104.58,
+      "cold_tps": 22.56,
+      "sample_tps": [
+        6.75,
+        104.58,
+        105.41
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 278.67,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 1.02,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 16:52"
+    },
+    {
+      "engine": "llama.cpp (cuda, n-cpu-moe 999, load-mode none)",
+      "tier": "ram-tier",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8096",
+      "ctx": 65536,
+      "model": "",
+      "label": "DeepSeek-V4.1-Flash-1017 UD-IQ1_S, warm median",
+      "decode_tps": 5.07,
+      "cold_tps": 2.47,
+      "sample_tps": [
+        2.99,
+        5.07,
+        5.31
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 10.11,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 21.73,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 17:15"
+    },
+    {
+      "engine": "llama.cpp (cuda, n-cpu-moe 999, load-mode none)",
+      "tier": "ram-tier",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8096",
+      "ctx": 65536,
+      "model": "DeepSeek-V4.1-Flash-1017 UD-IQ1_S",
+      "label": "warm median, supersedes the 1.82 cold reading",
+      "decode_tps": 5.07,
+      "cold_tps": 1.82,
+      "prefill_tps": 10.11,
+      "denominator": "n_predict=96, median of 3 samples after 2 warmups",
+      "when": "2026-12-07 17:12"
+    },
+    {
+      "engine": "colibri (Rust) container",
+      "tier": "cpu-only",
+      "ok": false,
+      "error": "HTTP Error 500: Internal Server Error",
+      "endpoint": "http://127.0.0.1:8092",
+      "when": "2026-12-07 17:24"
+    },
+    {
+      "engine": "colibri (Rust) container",
+      "tier": "cpu-only",
+      "ok": false,
+      "endpoint": "http://127.0.0.1:8092",
+      "ctx": 32768,
+      "model": "Qwen4-35B-A3B int8 container",
+      "error": "HTTP 500: missing tensor model.layers.0.mlp.experts.3.gate_proj.weight \u2014 the container holds model.language_model.layers.0.mlp.experts.gate_up_proj/down_proj fused (82 tensors, 41 layers x 2)",
+      "when": "2026-12-07 17:32"
+    },
+    {
+      "engine": "colibri C (qwen38) fp8 + CUDA",
+      "tier": "48 (2x24)",
+      "ok": true,
+      "ctx": 8192,
+      "model": "Qwen4-35B-A3B FP8 60.2 GB",
+      "endpoint": "cli ref.json",
+      "decode_tps": 0.48,
+      "detail": "cold: VRAM expert tier active, 2 devices, 3.02 MB/expert, budgets 7035 + 6189 slots for 10,240 experts; cache hit 2.7%; 49.6 s for 24 tokens; coherent output"
+    },
+    {
+      "engine": "colibri C (qwen38) fp8 + CUDA",
+      "tier": "48 (2x24)",
+      "ok": true,
+      "ctx": 8192,
+      "model": "Qwen4-35B-A3B FP8 60.2 GB",
+      "endpoint": "cli ref.json",
+      "decode_tps": 0.23,
+      "detail": "second run from .coli_usage history: VRAM hit rate 67.1%, swaps 0, but the warm start reads the 3,431 hottest experts from the HDD first: 105.5 s for 24 tokens"
+    },
+    {
+      "engine": "colibri C (aux lane, HDD->RAM)",
+      "tier": "48 aux",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8089",
+      "ctx": 0,
+      "model": "",
+      "label": "maple-20b-a1b-hdd-to-ram",
+      "decode_tps": 26.15,
+      "cold_tps": 26.95,
+      "sample_tps": [
+        26.14,
+        26.15,
+        27.09
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 126.79,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 3.87,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 18:52"
+    },
+    {
+      "engine": "llama.cpp moe-cache (-cmoe, 2400 MiB VRAM cache)",
+      "tier": "8",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8101",
+      "ctx": 32768,
+      "model": "",
+      "label": "moe-cache-2400",
+      "decode_tps": 47.69,
+      "cold_tps": 4.66,
+      "sample_tps": [
+        9.59,
+        47.69,
+        48.42
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 47.42,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 2.67,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:30"
+    },
+    {
+      "engine": "llama.cpp moe-cache (-cmoe, 600 MiB)",
+      "tier": "8",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8101",
+      "ctx": 32768,
+      "model": "",
+      "label": "moe-cache-600",
+      "decode_tps": 23.47,
+      "cold_tps": 19.46,
+      "sample_tps": [
+        17.72,
+        23.47,
+        23.95
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 29.35,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 5.11,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:31"
+    },
+    {
+      "engine": "llama.cpp moe-cache (-cmoe, 4000 MiB)",
+      "tier": "8",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8101",
+      "ctx": 32768,
+      "model": "",
+      "label": "moe-cache-4000",
+      "decode_tps": 69.0,
+      "cold_tps": 40.13,
+      "sample_tps": [
+        63.34,
+        69.0,
+        69.48
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 60.47,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 1.91,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:32"
+    },
+    {
+      "engine": "llama.cpp moe-cache (-cmoe, 1200 MiB), MemoryMax 16G",
+      "tier": "8 ram:16 (disk tier)",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8101",
+      "ctx": 8192,
+      "model": "",
+      "label": "moe-cache-1200-mem-16G",
+      "decode_tps": 32.21,
+      "cold_tps": 24.8,
+      "sample_tps": [
+        30.93,
+        32.21,
+        32.28
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 30.77,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 3.93,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:33"
+    },
+    {
+      "engine": "llama.cpp CPU (-ngl 0, 4 threads, 8 GB cap)",
+      "tier": "phone-proxy 8g",
+      "ok": false,
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "endpoint": "http://127.0.0.1:8087",
+      "when": "2026-12-07 19:50"
+    },
+    {
+      "engine": "llama.cpp CPU (-ngl 0, 8 threads, 8 GB cap)",
+      "tier": "phone-proxy 8g",
+      "ok": false,
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "endpoint": "http://127.0.0.1:8087",
+      "when": "2026-12-07 19:52"
+    },
+    {
+      "engine": "llama.cpp CPU, no CUDA device (4 threads, 10 GB cap)",
+      "tier": "phone-proxy 10g",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8087",
+      "ctx": 8192,
+      "model": "",
+      "label": "maple-phone-proxy-4t",
+      "decode_tps": 27.37,
+      "cold_tps": 23.49,
+      "sample_tps": [
+        27.03,
+        27.37,
+        27.8
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 74.7,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 3.88,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:54"
+    },
+    {
+      "engine": "llama.cpp CPU, no CUDA device (8 threads, 10 GB cap)",
+      "tier": "phone-proxy 10g",
+      "ok": true,
+      "endpoint": "http://127.0.0.1:8087",
+      "ctx": 8192,
+      "model": "",
+      "label": "maple-phone-proxy-8t",
+      "decode_tps": 28.08,
+      "cold_tps": 23.81,
+      "sample_tps": [
+        28.05,
+        28.08,
+        28.13
+      ],
+      "warmup_requests": 2,
+      "prefill_tps": 111.89,
+      "prompt_tokens": 30,
+      "completion_tokens": 96,
+      "wall_s": 3.65,
+      "denominator": "n_predict=96, temperature=0, cache_prompt=false; median of 3 samples after 2 warmups",
+      "when": "2026-12-07 19:54"
+    }
+  ],
+  "detected": {
+    "llama.cpp (cuda)": {
+      "present": true,
+      "detail": "/home/sovthpaw/Projects/llama.cpp-qwen4/build-cuda/bin/llama-server (15,976 B)"
+    },
+    "llama.cpp (cpu)": {
+      "present": false,
+      "detail": "binary not built"
+    },
+    "colibri C (qwen38)": {
+      "present": true,
+      "detail": "/home/sovthpaw/Projects/colibri/c/qwen38 (1,292,160 B)"
+    },
+    "colibri C (deepseek_v41)": {
+      "present": true,
+      "detail": "/home/sovthpaw/Projects/colibri/c/deepseek_v41 (757,224 B)"
+    },
+    "coli serve (rust)": {
+      "present": true,
+      "detail": "/home/sovthpaw/Projects/SpeedyColibri/target/release/coli (2,811,248 B)"
+    },
+    "vLLM": {
+      "present": false,
+      "detail": "not installed"
+    },
+    "SGLang": {
+      "present": false,
+      "detail": "not installed"
+    },
+    "MLX": {
+      "present": false,
+      "detail": "not installed"
+    },
+    "TurboHaul": {
+      "present": false,
+      "detail": "not on PATH"
+    }
+  },
+  "updated": "2026-12-07",
+  "headline": {
+    "48gb_best": {
+      "engine": "llama.cpp (cuda) +MTP",
+      "ctx": 1048576,
+      "decode_tps": 105.09,
+      "prefill_tps": 27.16,
+      "when": "2026-12-07 15:23",
+      "note": "live lane :8095, Qwen4 IQ3_XXS + harness LoRA + MTP draft n=1, -ub 512 at large ctx"
+    }
+  },
+  "findings": [
+    "llama.cpp cannot serve Qwen4-35B-A3B on CPU with this build: -ngl 0 crashes during startup. The colibri C engine is therefore the only working CPU path for this model on this box - which is precisely why the pack ships it.",
+    "DeepSeek-V4.1-Flash-1017 at IQ1_S runs at 1.82 tok/s on this box when the model is resident in RAM (-load-mode none) and every routed expert is on CPU. The same configuration with mmap over the 7200 rpm HDD did 0.03 tok/s prefill - 8 tokens in 261 s - so residency, not the model, decides whether the lane is usable. A model this size is a RAM-tier flagship on 384 GB, not a daily driver: Qwen4 IQ3_XXS does 105 tok/s at 1M context on the same cards.",
+    "A healthy lane is not a warm lane. First request after start: 17.44 tok/s; second 94.35; third 99.96. The 27 GB GGUF is still coming off the 7200 rpm HDD, and the user's first prompt pays the difference. turbofit-stack now issues an 8-token warm request after health (TURBOFIT_WARM=0 disables).",
+    "First-request numbers are not measurements. DeepSeek-V4.1 UD-IQ1_S read 1.82 tok/s on the first request after a 690 s load and 5.07 tok/s once warm - 2.8x. The earlier record was a cold-read artifact. Every audition now warms (2 discarded requests) and reports the median of 3 samples, keeping cold_tps beside it.",
+    "The Rust path's remaining blocker is the converter, not the provider: coli serve loads the 156.6 GB int8 container and answers /health, but every inference returns 500 because convert.rs copied Qwen4's fused expert tensors (mlp.experts.gate_up_proj / down_proj) verbatim instead of splitting them into the per-expert shards the provider streams. process_one returns exactly one TensorOut per source tensor, so the split has to be a new converter step: one fused tensor -> 256 x {gate,up,down}. Until that exists, Qwen4 serves on llama.cpp (105 tok/s at 1M, GPU) and not on colibri.",
+    "The C engine (qwen38) loads Qwen4 on CPU: prefix=model.language_model, 40 layers, PLE=1, MTP head wired (101.62 MiB), trunk 437 matrices int8 in 1.5s, RSS 7.56 GB. Two knobs decide whether it is usable, and both fail on a BF16 snapshot: (1) its first positional arg is cache-per-layer and must be >= topk=8 or it silently falls back to 'serial expert reads' - passing 1 (the obvious guess) costs 8x and only surfaces as an INFO line; (2) even with cache 8/layer it reports 'layer 0 has no compatible resident FP8 scale bank' and stays serial, because parallel expert reads need a quantized expert bank. At BF16, 6.00 MiB/expert x 8 experts x 40 layers = 1.92 GB read per token - ~0.1 tok/s on a 7200 rpm HDD before any arithmetic. The same experts at nvfp4 are 1.51 MB each: 0.48 GB/token. Both Rust and C engines are blocked on one artifact: a per-expert quantized container. coli convert produces the quantization but leaves Qwen4's experts fused, so it cannot be the source of that artifact until it splits them.",
+    "The C engine already implements the two-tier design the product needs: cu_tier (VRAM expert tier), qwen38_cuda_chain, qwen36_prefetch_ring, qwen36_expert_file, expert_store, hybrid_split - hot experts on the card, warm in RAM, cold on file, with prefetch. It is gated twice, and both gates are silent-ish: build with CUDA=1 (nvcc lives at /opt/cuda/bin, not on PATH) or the binary runs CPU-only and says 'COLI_CUDA is not set'; then run with COLI_CUDA=1, or qtier refuses with 'layer 0's expert block scales (weight_scale_inv) are not ones the tier's bank reads' - the GPU expert bank is built for block-scaled FP8 checkpoints, so a BF16 snapshot cannot feed it at all. Qwen/Qwen4-35B-A3B-FP8 (60.2 GB) is the checkpoint that can.",
+    "Feasibility of streaming experts to the card, computed from the checkpoints and confirmed by measurement: Qwen4's routed expert bank is 60.0 GB BF16 / 30.0 GB int8 / 15 GB nvfp4, so at 4-bit it fits VRAM outright and the best configuration is resident, not streamed. DeepSeek's is 253 GB at nvfp4 and needs 4.61 GB per token (2.02 GB at IQ1_S) - never resident in 48 GB, so it must cross the bus every token: 0.04 tok/s from a 7200 rpm HDD, 2.82 tok/s over PCIe3 x16 at nvfp4, 6.4 at IQ1_S. The measured 5.07 tok/s implies 10.2 GB/s, i.e. DeepSeek is already at the PCIe ceiling and no engine change can move it. Card 1 negotiates x8, so hot experts belong on card 0 (x16).",
+    "The C engine's VRAM expert tier is real and now enabled for Qwen4: build with CUDA=1, run with COLI_CUDA=1 against Qwen/Qwen4-35B-A3B-FP8, which stores every expert unpacked and carries a weight_scale_inv per expert (31,488 of them) - that is what 'layer 0 has no compatible resident FP8 scale bank' was asking for. It announces 'CUDA VRAM expert tier active: 2 device(s), 3.02 MB/expert, copied as they pass' and budgets 7,035 + 6,189 expert slots against 10,240 experts, so the entire bank fits in 48 GB. Measured however: 0.48 tok/s cold, 0.23 tok/s on the history-warmed second run (VRAM hit 67.1%, but the warm start itself reads ~10 GB of hot experts off the HDD before the first token). At 24 tokens the preload cannot amortize, so this is a long-generation configuration, not a chat-latency one - and on this box llama.cpp's 27 GB IQ3_XXS stays resident in VRAM and needs no disk at all, which is why it holds 104.58 tok/s.",
+    "llama.cpp's direct-I/O disk tier is INERT in this checkout (5bc3f57) with -cmoe. src/llama-moe-cache.cpp only builds the reader and logs the decision when 'mapped > 0 && !no_alloc'; with -cmoe the experts get host tensor overrides (the loader warns 'tensor overrides to CPU are used with mmap enabled'), so no line appeared even with LLAMA_MOE_CACHE_DIRECT_IO=1 forced. mem_available does read the cgroup limit (/proc/meminfo MemAvailable lowered by memory.max), so a MemoryMax cap is the right way to ask the question - it just never gets that far here. What we measured instead is page-cache behaviour, and it is worth keeping: under MemoryMax=16G with a 24 GB expert bank, a warm hot set decodes at 32.21 tok/s (ctx 8192, cache 1200 MiB) while a cold page cache gives 0.27 tok/s on the same flags - a 120x swing with no change in the engine. 0.27 also matches colibri's 0.23-0.48 and the 237 MB/s platter arithmetic, so three independent implementations agree that the disk, not the kernel, is the ceiling. The 1.2x guard in upstream is therefore well judged: mmap plus page cache beats any streaming reader while the hot set fits, which is exactly the residency-first rule this repo already enforces. Next probe, not yet run: a configuration where the experts stay mmap'd so the pipelined reader can be measured at all.",
+    "llama.cpp is now a streaming engine, not only a resident one (llama.app/docs/moe-cache; PRs ggml-org/llama.cpp#29887 moe-cache, #33698 direct IO). Three tiers behind two flags: -cmoe keeps the whole expert bank host-mapped, --moe-cache-mib N keeps the hot experts on the card, and the disk tier turns itself on with no flag when the host experts exceed 1.2x available memory (direct I/O, 8 threads, a ring of 32 pinned 2 MiB buffers per device, each upload pipelined with its read; Linux and Windows only, macOS falls back to mmap). Measured here on Qwen4-35B-A3B IQ3_XXS at 32768 context with the experts in RAM and no disk in decode: cache 600 MiB = 23.47 tok/s on 5.7 GiB of VRAM (6 GB card), 2400 MiB = 47.69 on 7.5 GiB (8 GB card), 4000 MiB = 69.00 on 9.1 GiB (12 GB card), against 104.58 for the fully resident 44 GiB lane and 0.23 for disk->VRAM. An 8 GiB card is therefore NOT a demo tier when the box has RAM for the experts, and the tier only collapses when the experts cannot fit RAM either. Size the cache from spare VRAM (usable_gpu - base), not from upstream's 10 percent rule, which left 21 tok/s unused on this shape. scripts/turbofit-moecache-audition reproduces the sweep.",
+    "Phone-class proxy measured without a phone (the MacBook was unreachable, and no Apple device exists on this tailnet right now). Maple -ngl 0 with CUDA_VISIBLE_DEVICES empty under MemoryMax=10G, ctx 8192: 4 threads = 27.37 tok/s decode / 74.70 prefill; 8 threads = 28.08 decode / 111.89 prefill. Decode does not scale from 4 to 8 threads (2.6%) while prefill does (50%), which is the signature of a bandwidth-bound decode rather than a compute-bound one - the same shape a phone has. So the CPU lane is real with no accelerator present at all, and a card claiming 200+ tok/s on an iPhone is claiming four times what a 4-thread x86 core complex delivers here; that number needs its own device measurement, not an extrapolation. TWO TRAPS, both cost a failed run: (1) --fit probes VRAM by allocating, so with the main lane holding all 44 GiB it aborts with ggml_cuda_error inside common_params_fit_impl - pass --fit off for a CPU lane; (2) -ngl 0 still creates a CUDA context and dies with 'CUDA error: out of memory' at ggml-cuda.cu:117, so a true CPU-only test must hide the devices (CUDA_VISIBLE_DEVICES=), which is also the more faithful proxy."
+  ]
+}

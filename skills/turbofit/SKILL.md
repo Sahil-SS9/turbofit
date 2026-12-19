@@ -34,6 +34,8 @@ Two ladders converge on Qwen 3.8 Flash Next. Ladder 1 — dedicated VRAM (dense 
 
 Work from the Git repository, not an installed copy.
 
+Testing a checkout: pytest collects only when the checkout folder is named `turbofit`. The repo-root `__init__.py` uses relative imports, and the `pythonpath = ["src", "."]` pytest setting otherwise imports it as a top-level module — collection dies with `ImportError: attempted relative import with no known parent package`. Name a throwaway clone or worktree `.../turbofit`. With no project venv: `uv run --no-project --with pytest -q python -m pytest tests -q -o addopts=`. `tests/test_hermes_fit.py` additionally needs `hermes_cli` on PYTHONPATH (a Hermes checkout); ignore that file for a baseline or add the path. Record the base-commit suite counts first so any failure can be classified as pre-existing vs new.
+
 `/turbofit setup` refreshes Hermes Desktop. A refused `http://127.0.0.1:8091/v1/models` means the Turbofit runtime is down — not the Hermes messaging gateway. Diagnose that from TurboSouth or Desktop with `turbofit_status`. Setup downloads recommended models if they are missing.
 
 ```bash
